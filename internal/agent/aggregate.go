@@ -6,7 +6,7 @@ package agent
 import (
 	"sort"
 
-	"github.com/cookiebinary1/simplemon-agent/internal"
+	"github.com/cookiebinary1/simplemon-agent/internal/metrics"
 )
 
 // maxStoredProcesses limits process lists in one stored sample.
@@ -28,10 +28,10 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 	}
 
 	var (
-		cpu     internal.CPUMetrics
-		mem     internal.MemoryMetrics
-		io      internal.IoMetrics
-		net     *internal.NetworkMetrics
+		cpu     metrics.CPUMetrics
+		mem     metrics.MemoryMetrics
+		io      metrics.IoMetrics
+		net     *metrics.NetworkMetrics
 		netIdx  = map[string]int{}
 		cpuN    float64
 		memN    float64
@@ -74,7 +74,7 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 
 		if s.Network != nil {
 			if net == nil {
-				net = &internal.NetworkMetrics{}
+				net = &metrics.NetworkMetrics{}
 			}
 			net.RxBytes += s.Network.RxBytes
 			net.TxBytes += s.Network.TxBytes
@@ -87,7 +87,7 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 				if !ok {
 					i = len(net.Interfaces)
 					netIdx[iface.Name] = i
-					net.Interfaces = append(net.Interfaces, internal.NetworkInterface{Name: iface.Name})
+					net.Interfaces = append(net.Interfaces, metrics.NetworkInterface{Name: iface.Name})
 				}
 				sum := &net.Interfaces[i]
 				sum.RxBytes += iface.RxBytes
@@ -113,17 +113,17 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 		mem.UsedRelative /= memN
 	}
 
-	cpu.Processes = []internal.ProcessInfo{}
-	mem.Processes = []internal.ProcessInfo{}
-	io.Processes = []internal.ProcessInfo{}
+	cpu.Processes = []metrics.ProcessInfo{}
+	mem.Processes = []metrics.ProcessInfo{}
+	io.Processes = []metrics.ProcessInfo{}
 	if withProcesses {
-		cpu.Processes = mergeProcesses(samples, n, func(s MetricEntry) []internal.ProcessInfo {
+		cpu.Processes = mergeProcesses(samples, n, func(s MetricEntry) []metrics.ProcessInfo {
 			if s.CPU == nil {
 				return nil
 			}
 			return s.CPU.Processes
 		})
-		mem.Processes = mergeProcesses(samples, n, func(s MetricEntry) []internal.ProcessInfo {
+		mem.Processes = mergeProcesses(samples, n, func(s MetricEntry) []metrics.ProcessInfo {
 			if s.Memory == nil {
 				return nil
 			}
@@ -131,7 +131,7 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 		})
 		// Per-process I/O is a counter like io.TotalRead, so it is summed (divisor 1)
 		// and its share is recomputed from the window totals.
-		io.Processes = mergeProcesses(samples, 1, func(s MetricEntry) []internal.ProcessInfo {
+		io.Processes = mergeProcesses(samples, 1, func(s MetricEntry) []metrics.ProcessInfo {
 			if s.IO == nil {
 				return nil
 			}
@@ -154,15 +154,15 @@ func aggregateSamples(samples []MetricEntry, withProcesses bool) MetricEntry {
 // mergeProcesses adds up process values over the window and divides them by
 // n: the sample count for gauges (an average), 1 for counters (a sum). A
 // process missing from a sample counts as zero for that sample.
-func mergeProcesses(samples []MetricEntry, n float64, pick func(MetricEntry) []internal.ProcessInfo) []internal.ProcessInfo {
-	byName := map[string]*internal.ProcessInfo{}
+func mergeProcesses(samples []MetricEntry, n float64, pick func(MetricEntry) []metrics.ProcessInfo) []metrics.ProcessInfo {
+	byName := map[string]*metrics.ProcessInfo{}
 	var order []string
 
 	for _, s := range samples {
 		for _, p := range pick(s) {
 			sum, ok := byName[p.Name]
 			if !ok {
-				sum = &internal.ProcessInfo{Name: p.Name}
+				sum = &metrics.ProcessInfo{Name: p.Name}
 				byName[p.Name] = sum
 				order = append(order, p.Name)
 			}
@@ -179,7 +179,7 @@ func mergeProcesses(samples []MetricEntry, n float64, pick func(MetricEntry) []i
 		}
 	}
 
-	out := make([]internal.ProcessInfo, 0, len(order))
+	out := make([]metrics.ProcessInfo, 0, len(order))
 	for _, name := range order {
 		p := byName[name]
 		p.Value /= n

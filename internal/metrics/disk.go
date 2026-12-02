@@ -9,22 +9,20 @@ import (
 	"os"
 	"strings"
 	"syscall"
-
-	"github.com/cookiebinary1/simplemon-agent/internal"
 )
 
 // GatherDiskMetrics returns usage of every mounted disk filesystem.
-func GatherDiskMetrics() ([]internal.DiskMetric, error) {
+func GatherDiskMetrics() ([]DiskMetric, error) {
 	return gatherDisks("/proc/mounts")
 }
 
-func gatherDisks(mountsPath string) ([]internal.DiskMetric, error) {
+func gatherDisks(mountsPath string) ([]DiskMetric, error) {
 	mounts, err := os.ReadFile(mountsPath)
 	if err != nil {
 		return nil, err
 	}
 
-	var diskMetrics []internal.DiskMetric
+	var diskMetrics []DiskMetric
 	// A filesystem mounted more than once (bind mounts) has one device ID.
 	// It is reported once, under its first mount point in /proc/mounts.
 	seen := map[uint64]bool{}
@@ -67,7 +65,7 @@ func gatherDisks(mountsPath string) ([]internal.DiskMetric, error) {
 		free := stat.Bavail * uint64(stat.Bsize)
 		total := used + free
 
-		diskMetrics = append(diskMetrics, internal.DiskMetric{
+		diskMetrics = append(diskMetrics, DiskMetric{
 			Path:   mountPoint,
 			Type:   "Physical",
 			Fstype: fsType,

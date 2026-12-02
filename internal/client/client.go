@@ -1,9 +1,9 @@
 // Copyright (c) 2024 simplemon
 // SPDX-License-Identifier: MIT
 //
-// Package httpservices provides HTTP client for sending metrics to the server.
+// Package client provides the HTTP client for sending metrics to the server.
 
-package httpservices
+package client
 
 import (
 	"bytes"

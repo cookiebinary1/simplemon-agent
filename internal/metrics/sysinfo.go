@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/cookiebinary1/simplemon-agent/internal"
 )
 
 func readTrimmed(path string) string {
@@ -141,8 +139,8 @@ func virtualization(vendor, product string) string {
 	return "none"
 }
 
-func interfaceAddresses() []internal.NetworkAddresses {
-	result := []internal.NetworkAddresses{}
+func interfaceAddresses() []NetworkAddresses {
+	result := []NetworkAddresses{}
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		return result
@@ -152,7 +150,7 @@ func interfaceAddresses() []internal.NetworkAddresses {
 			continue
 		}
 		addrs, _ := iface.Addrs()
-		item := internal.NetworkAddresses{Name: iface.Name, MAC: iface.HardwareAddr.String(), Addresses: []string{}}
+		item := NetworkAddresses{Name: iface.Name, MAC: iface.HardwareAddr.String(), Addresses: []string{}}
 		if speed, err := strconv.Atoi(readTrimmed("/sys/class/net/" + iface.Name + "/speed")); err == nil && speed > 0 {
 			item.SpeedMbps = speed
 		}
@@ -180,8 +178,8 @@ func timezone() string {
 }
 
 // GatherSystemInfo reads static host details. It only reads local files, no commands.
-func GatherSystemInfo() *internal.SystemInfo {
-	info := &internal.SystemInfo{Arch: runtime.GOARCH, Timezone: timezone()}
+func GatherSystemInfo() *SystemInfo {
+	info := &SystemInfo{Arch: runtime.GOARCH, Timezone: timezone()}
 	info.Hostname, _ = os.Hostname()
 	info.OS, info.OSID = osRelease()
 

@@ -4,28 +4,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cookiebinary1/simplemon-agent/internal"
+	"github.com/cookiebinary1/simplemon-agent/internal/metrics"
 )
 
-func sample(ts string, cpu, mem float64, read, rx uint64, procs []internal.ProcessInfo) MetricEntry {
+func sample(ts string, cpu, mem float64, read, rx uint64, procs []metrics.ProcessInfo) MetricEntry {
 	return MetricEntry{
 		Timestamp: ts,
 		DeltaTime: 1,
-		CPU:       &internal.CPUMetrics{OverallUsage: cpu, OverallPercent: cpu * 100, CoreUsage: []float64{cpu, cpu}, Processes: procs},
-		Memory:    &internal.MemoryMetrics{Total: 100, Used: uint64(mem), Available: 100 - uint64(mem), UsedRelative: mem, Processes: procs},
-		IO:        &internal.IoMetrics{TotalRead: read, Processes: procs},
-		Network: &internal.NetworkMetrics{RxBytes: rx, Interfaces: []internal.NetworkInterface{
+		CPU:       &metrics.CPUMetrics{OverallUsage: cpu, OverallPercent: cpu * 100, CoreUsage: []float64{cpu, cpu}, Processes: procs},
+		Memory:    &metrics.MemoryMetrics{Total: 100, Used: uint64(mem), Available: 100 - uint64(mem), UsedRelative: mem, Processes: procs},
+		IO:        &metrics.IoMetrics{TotalRead: read, Processes: procs},
+		Network: &metrics.NetworkMetrics{RxBytes: rx, Interfaces: []metrics.NetworkInterface{
 			{Name: "eth0", RxBytes: rx},
 		}},
-		Disks:  []internal.DiskMetric{{Path: "/", Total: 10}},
-		System: &internal.SystemMetrics{Load1: cpu},
+		Disks:  []metrics.DiskMetric{{Path: "/", Total: 10}},
+		System: &metrics.SystemMetrics{Load1: cpu},
 	}
 }
 
 func TestAggregateSamples(t *testing.T) {
 	samples := []MetricEntry{
-		sample("t1", 0.2, 40, 100, 1000, []internal.ProcessInfo{{Name: "a", Value: 0.4, Count: 1}}),
-		sample("t2", 0.4, 60, 300, 3000, []internal.ProcessInfo{{Name: "a", Value: 0.2, Count: 2}, {Name: "b", Value: 0.6, Count: 1}}),
+		sample("t1", 0.2, 40, 100, 1000, []metrics.ProcessInfo{{Name: "a", Value: 0.4, Count: 1}}),
+		sample("t2", 0.4, 60, 300, 3000, []metrics.ProcessInfo{{Name: "a", Value: 0.2, Count: 2}, {Name: "b", Value: 0.6, Count: 1}}),
 	}
 
 	got := aggregateSamples(samples, true)
@@ -55,12 +55,12 @@ func TestAggregateSamples(t *testing.T) {
 
 // Per-process I/O is summed like the I/O totals, so shares add up to 100 %.
 func TestAggregateIOProcessesAreSummed(t *testing.T) {
-	io := func(read uint64, procs ...internal.ProcessInfo) MetricEntry {
-		return MetricEntry{Timestamp: "t", DeltaTime: 1, IO: &internal.IoMetrics{TotalRead: read, Processes: procs}}
+	io := func(read uint64, procs ...metrics.ProcessInfo) MetricEntry {
+		return MetricEntry{Timestamp: "t", DeltaTime: 1, IO: &metrics.IoMetrics{TotalRead: read, Processes: procs}}
 	}
 	got := aggregateSamples([]MetricEntry{
-		io(300, internal.ProcessInfo{Name: "db", Value: 200, ValueBytes: 200, ReadBytes: 200}, internal.ProcessInfo{Name: "web", Value: 100, ValueBytes: 100, ReadBytes: 100}),
-		io(100, internal.ProcessInfo{Name: "db", Value: 100, ValueBytes: 100, ReadBytes: 100}),
+		io(300, metrics.ProcessInfo{Name: "db", Value: 200, ValueBytes: 200, ReadBytes: 200}, metrics.ProcessInfo{Name: "web", Value: 100, ValueBytes: 100, ReadBytes: 100}),
+		io(100, metrics.ProcessInfo{Name: "db", Value: 100, ValueBytes: 100, ReadBytes: 100}),
 	}, true)
 	procs := got.IO.Processes
 	if got.IO.TotalRead != 400 || len(procs) != 2 || procs[0].Name != "db" || procs[0].ReadBytes != 300 || procs[1].ReadBytes != 100 {
@@ -72,7 +72,7 @@ func TestAggregateIOProcessesAreSummed(t *testing.T) {
 }
 
 func TestAggregateSamplesWithoutProcesses(t *testing.T) {
-	got := aggregateSamples([]MetricEntry{sample("t1", 0.1, 10, 0, 0, []internal.ProcessInfo{{Name: "a", Value: 1}})}, false)
+	got := aggregateSamples([]MetricEntry{sample("t1", 0.1, 10, 0, 0, []metrics.ProcessInfo{{Name: "a", Value: 1}})}, false)
 	if got.CPU.Processes == nil || len(got.CPU.Processes) != 0 || len(got.Memory.Processes) != 0 || len(got.IO.Processes) != 0 {
 		t.Errorf("processes should be empty lists")
 	}
@@ -82,7 +82,7 @@ func TestFlushWindowStoresProcessesOncePerMinute(t *testing.T) {
 	a := &Agent{}
 	base := time.Date(2026, 1, 1, 10, 0, 5, 0, time.UTC)
 	for i := 0; i < 7; i++ {
-		a.window = []MetricEntry{sample("t", 0.1, 10, 0, 0, []internal.ProcessInfo{{Name: "a", Value: 1}})}
+		a.window = []MetricEntry{sample("t", 0.1, 10, 0, 0, []metrics.ProcessInfo{{Name: "a", Value: 1}})}
 		a.flushWindow(base.Add(time.Duration(i*10) * time.Second))
 	}
 	with := 0
@@ -107,7 +107,7 @@ func near(a, b float64) bool {
 }
 
 func TestSlimEntryKeepsOriginal(t *testing.T) {
-	full := sample("t", 0.5, 50, 1, 1, []internal.ProcessInfo{{Name: "a", Value: 1}})
+	full := sample("t", 0.5, 50, 1, 1, []metrics.ProcessInfo{{Name: "a", Value: 1}})
 	slim := slimEntry(full)
 	if slim.CPU.Processes != nil || slim.Memory.Processes != nil || slim.IO.Processes != nil {
 		t.Errorf("slim entry still has processes")

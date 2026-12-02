@@ -3,7 +3,7 @@
 //
 // WebSocket client for real-time metric streaming and server commands.
 
-package httpservices
+package client
 
 import (
 	"context"
@@ -44,6 +44,8 @@ func NewWSClient(url, apiKey, serverToken, version string) (*WSClient, error) {
 	dialer := &websocket.Dialer{
 		TLSClientConfig:  &tls.Config{MinVersion: tls.VersionTLS12},
 		HandshakeTimeout: 10 * time.Second,
+		// RT history is ~180 KB of JSON; deflate cuts it ~10x for slow uplinks.
+		EnableCompression: true,
 	}
 	if WSDialerHook != nil {
 		WSDialerHook(dialer)

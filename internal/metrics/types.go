@@ -1,9 +1,9 @@
 // Copyright (c) 2024 simplemon
 // SPDX-License-Identifier: MIT
 //
-// Package internal contains shared types for the simplemon agent.
+// Shared metric types for the simplemon agent.
 
-package internal
+package metrics
 
 // DiskMetric represents the metrics for a single disk or partition.
 type DiskMetric struct {

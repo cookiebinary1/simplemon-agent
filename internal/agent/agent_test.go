@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cookiebinary1/simplemon-agent/config"
+	"github.com/cookiebinary1/simplemon-agent/internal/config"
 )
 
 func TestNewAgent(t *testing.T) {

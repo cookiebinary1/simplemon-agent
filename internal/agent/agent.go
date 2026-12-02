@@ -20,31 +20,30 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cookiebinary1/simplemon-agent/config"
-	"github.com/cookiebinary1/simplemon-agent/httpservices"
-	"github.com/cookiebinary1/simplemon-agent/internal"
-	"github.com/cookiebinary1/simplemon-agent/metrics"
+	"github.com/cookiebinary1/simplemon-agent/internal/client"
+	"github.com/cookiebinary1/simplemon-agent/internal/config"
+	"github.com/cookiebinary1/simplemon-agent/internal/metrics"
 )
 
 // MetricEntry represents a single metric measurement
 type MetricEntry struct {
-	Timestamp string                   `json:"timestamp"`
-	DeltaTime float64                  `json:"delta_time"`
-	Memory    *internal.MemoryMetrics  `json:"memory"`
-	CPU       *internal.CPUMetrics     `json:"cpu"`
-	Disks     []internal.DiskMetric    `json:"disks"`
-	IO        *internal.IoMetrics      `json:"io"`
-	Network   *internal.NetworkMetrics `json:"network,omitempty"`
-	System    *internal.SystemMetrics  `json:"system,omitempty"`
-	Info      *internal.SystemInfo     `json:"info,omitempty"`
-	Errors    []string                 `json:"errors,omitempty"`
+	Timestamp string                  `json:"timestamp"`
+	DeltaTime float64                 `json:"delta_time"`
+	Memory    *metrics.MemoryMetrics  `json:"memory"`
+	CPU       *metrics.CPUMetrics     `json:"cpu"`
+	Disks     []metrics.DiskMetric    `json:"disks"`
+	IO        *metrics.IoMetrics      `json:"io"`
+	Network   *metrics.NetworkMetrics `json:"network,omitempty"`
+	System    *metrics.SystemMetrics  `json:"system,omitempty"`
+	Info      *metrics.SystemInfo     `json:"info,omitempty"`
+	Errors    []string                `json:"errors,omitempty"`
 }
 
 // Agent is the main orchestrator for metric collection and transmission
 type Agent struct {
 	cfg              *config.Config
-	httpClient       *httpservices.Client
-	wsClient         *httpservices.WSClient
+	httpClient       *client.Client
+	wsClient         *client.WSClient
 	metricsCollector *metrics.Collector
 
 	// Metric collection
@@ -187,7 +186,7 @@ func New(cfg *config.Config) *Agent {
 
 	return &Agent{
 		cfg:              cfg,
-		httpClient:       httpservices.NewClient(httpURL+"/api/v1/metrics/batch", cfg.ApiKey, cfg.ServerToken, hostname, Version),
+		httpClient:       client.NewClient(httpURL+"/api/v1/metrics/batch", cfg.ApiKey, cfg.ServerToken, hostname, Version),
 		metricsCollector: metrics.NewCollector(),
 		metricInterval:   metricInterval,
 		batchInterval:    batchInterval,
@@ -307,12 +306,12 @@ func (a *Agent) connectWebSocket(ctx context.Context) error {
 		default:
 		}
 
-		wsClient, err := httpservices.NewWSClient(a.wsURL+"/incoming", a.cfg.ApiKey, a.cfg.ServerToken, Version)
+		wsClient, err := client.NewWSClient(a.wsURL+"/incoming", a.cfg.ApiKey, a.cfg.ServerToken, Version)
 		if err != nil {
 			a.wsConnected.Store(false)
 			errStr := err.Error()
 			a.lastError.Store(&errStr)
-			var authErr *httpservices.AuthError
+			var authErr *client.AuthError
 			if errors.As(err, &authErr) {
 				select {
 				case <-time.After(a.recordAuthFailure(err)):
@@ -597,10 +596,10 @@ func (a *Agent) collectMetrics() {
 	deltaTime := currentTime.Sub(a.lastMeasurement).Seconds()
 
 	var (
-		memoryMetrics                  *internal.MemoryMetrics
-		cpuMetrics                     *internal.CPUMetrics
-		diskMetrics                    []internal.DiskMetric
-		ioMetrics                      *internal.IoMetrics
+		memoryMetrics                  *metrics.MemoryMetrics
+		cpuMetrics                     *metrics.CPUMetrics
+		diskMetrics                    []metrics.DiskMetric
+		ioMetrics                      *metrics.IoMetrics
 		memErr, cpuErr, diskErr, ioErr error
 		wg                             sync.WaitGroup
 	)
@@ -789,7 +788,7 @@ func (a *Agent) uploadBatch() bool {
 		errStr := err.Error()
 		a.lastError.Store(&errStr)
 
-		var upgrade *httpservices.UpgradeRequiredError
+		var upgrade *client.UpgradeRequiredError
 		if errors.As(err, &upgrade) {
 			// The server refuses this agent version entirely. Keeping the
 			// batch would grow the queue forever, so drop it and warn at a
@@ -805,7 +804,7 @@ func (a *Agent) uploadBatch() bool {
 			return false
 		}
 
-		var authErr *httpservices.AuthError
+		var authErr *client.AuthError
 		if errors.As(err, &authErr) {
 			a.recordAuthFailure(err)
 			return false
@@ -813,7 +812,7 @@ func (a *Agent) uploadBatch() bool {
 
 		slog.Error("error sending metrics batch", "error", err, "batchSize", len(batchToSend))
 
-		var rejected *httpservices.RejectedError
+		var rejected *client.RejectedError
 		if errors.As(err, &rejected) {
 			slog.Error("dropping rejected batch", "batchSize", len(batchToSend))
 			return false
@@ -895,7 +894,7 @@ func (a *Agent) newHealthServer() *http.Server {
 const systemInfoInterval = time.Hour
 
 // dueSystemInfo returns host information on the first sample and then once per interval.
-func (a *Agent) dueSystemInfo(now time.Time) *internal.SystemInfo {
+func (a *Agent) dueSystemInfo(now time.Time) *metrics.SystemInfo {
 	if !a.lastInfo.IsZero() && now.Sub(a.lastInfo) < systemInfoInterval {
 		return nil
 	}

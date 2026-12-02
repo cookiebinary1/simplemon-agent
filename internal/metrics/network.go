@@ -12,8 +12,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/cookiebinary1/simplemon-agent/internal"
 )
 
 type netCounters struct {
@@ -72,7 +70,7 @@ func delta(curr, prev uint64) uint64 {
 }
 
 // GatherNetwork returns traffic since the previous call. The first call only sets the baseline.
-func (c *Collector) GatherNetwork() (*internal.NetworkMetrics, error) {
+func (c *Collector) GatherNetwork() (*NetworkMetrics, error) {
 	current, err := readNetDev("/proc/net/dev")
 	if err != nil {
 		return nil, err
@@ -81,13 +79,13 @@ func (c *Collector) GatherNetwork() (*internal.NetworkMetrics, error) {
 	c.netMu.Lock()
 	defer c.netMu.Unlock()
 
-	result := &internal.NetworkMetrics{Interfaces: []internal.NetworkInterface{}}
+	result := &NetworkMetrics{Interfaces: []NetworkInterface{}}
 	for name, curr := range current {
 		prev, ok := c.prevNet[name]
 		if !ok {
 			continue
 		}
-		item := internal.NetworkInterface{
+		item := NetworkInterface{
 			Name:      name,
 			RxBytes:   delta(curr.rxBytes, prev.rxBytes),
 			TxBytes:   delta(curr.txBytes, prev.txBytes),
@@ -116,8 +114,8 @@ func (c *Collector) GatherNetwork() (*internal.NetworkMetrics, error) {
 }
 
 // GatherSystem reads load average, uptime and the number of TCP sockets in use.
-func GatherSystem() (*internal.SystemMetrics, error) {
-	result := &internal.SystemMetrics{}
+func GatherSystem() (*SystemMetrics, error) {
+	result := &SystemMetrics{}
 
 	load, err := os.ReadFile("/proc/loadavg")
 	if err != nil {

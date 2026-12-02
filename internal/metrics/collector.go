@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"sync"
 	"syscall"
-
-	"github.com/cookiebinary1/simplemon-agent/internal"
 )
 
 const (
@@ -59,7 +57,7 @@ func NewCollector() *Collector {
 }
 
 // GatherCPU returns overall, per-core and per-process CPU usage since the previous call.
-func (c *Collector) GatherCPU(processes []Process) (*internal.CPUMetrics, error) {
+func (c *Collector) GatherCPU(processes []Process) (*CPUMetrics, error) {
 	allStats, err := readAllCPUStats()
 	if err != nil {
 		return nil, err
@@ -92,7 +90,7 @@ func (c *Collector) GatherCPU(processes []Process) (*internal.CPUMetrics, error)
 		}
 	}
 
-	processMap := make(map[string]*internal.ProcessInfo)
+	processMap := make(map[string]*ProcessInfo)
 	for _, proc := range processes {
 		cpuUsage := c.processCPUUsage(proc)
 
@@ -106,7 +104,7 @@ func (c *Collector) GatherCPU(processes []Process) (*internal.CPUMetrics, error)
 		processInfos[i].ValuePercent = processInfos[i].Value * 100
 	}
 
-	return &internal.CPUMetrics{
+	return &CPUMetrics{
 		OverallUsage:   overallUsage,
 		OverallPercent: overallUsage * 100,
 		CoreUsage:      coreUsage,
@@ -146,7 +144,7 @@ func forgetExited[V any](prev map[int]V, processes []Process) {
 }
 
 // GatherMemory collects memory metrics.
-func (c *Collector) GatherMemory(processes []Process) (*internal.MemoryMetrics, error) {
+func (c *Collector) GatherMemory(processes []Process) (*MemoryMetrics, error) {
 	memInfo, err := readMemInfo()
 	if err != nil {
 		return nil, err
@@ -158,7 +156,7 @@ func (c *Collector) GatherMemory(processes []Process) (*internal.MemoryMetrics, 
 	// Summing RSS counts shared pages once per process: 70 Postgres backends
 	// sharing 1 GB of buffers showed up as 70 GB. A group is its private
 	// memory plus the largest shared set, counted once.
-	processMap := make(map[string]*internal.ProcessInfo)
+	processMap := make(map[string]*ProcessInfo)
 	maxShared := make(map[string]uint64)
 	for _, proc := range processes {
 		shared := proc.sharedPages
@@ -190,7 +188,7 @@ func (c *Collector) GatherMemory(processes []Process) (*internal.MemoryMetrics, 
 	if memInfo.total > 0 {
 		usedRelative = float64(used) / float64(memInfo.total) * 100
 	}
-	return &internal.MemoryMetrics{
+	return &MemoryMetrics{
 		Total:        memInfo.total,
 		Available:    memInfo.available,
 		Used:         used,
@@ -200,7 +198,7 @@ func (c *Collector) GatherMemory(processes []Process) (*internal.MemoryMetrics, 
 }
 
 // GatherIO returns storage I/O per process group since the previous call.
-func (c *Collector) GatherIO(processes []Process) (*internal.IoMetrics, error) {
+func (c *Collector) GatherIO(processes []Process) (*IoMetrics, error) {
 	var totalRead, totalWrite uint64
 	var totalReadOps, totalWriteOps uint64
 
@@ -213,7 +211,7 @@ func (c *Collector) GatherIO(processes []Process) (*internal.IoMetrics, error) {
 		forgetExited(c.prevIOStats, processes)
 	}
 
-	processMap := make(map[string]*internal.ProcessInfo)
+	processMap := make(map[string]*ProcessInfo)
 	for _, proc := range processes {
 		io, err := getProcessIO(proc.PID)
 		if err != nil {
@@ -258,7 +256,7 @@ func (c *Collector) GatherIO(processes []Process) (*internal.IoMetrics, error) {
 		}
 	}
 
-	return &internal.IoMetrics{
+	return &IoMetrics{
 		TotalRead:  totalRead,
 		TotalWrite: totalWrite,
 		ReadOps:    totalReadOps,
@@ -268,18 +266,18 @@ func (c *Collector) GatherIO(processes []Process) (*internal.IoMetrics, error) {
 }
 
 // groupFor returns the entry for name, creating it on first use.
-func groupFor(groups map[string]*internal.ProcessInfo, name string) *internal.ProcessInfo {
+func groupFor(groups map[string]*ProcessInfo, name string) *ProcessInfo {
 	info, ok := groups[name]
 	if !ok {
-		info = &internal.ProcessInfo{Name: name}
+		info = &ProcessInfo{Name: name}
 		groups[name] = info
 	}
 	return info
 }
 
 // topProcesses returns the largest groups by Value.
-func topProcesses(groups map[string]*internal.ProcessInfo) []internal.ProcessInfo {
-	list := make([]internal.ProcessInfo, 0, len(groups))
+func topProcesses(groups map[string]*ProcessInfo) []ProcessInfo {
+	list := make([]ProcessInfo, 0, len(groups))
 	for _, info := range groups {
 		list = append(list, *info)
 	}

@@ -15,8 +15,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/cookiebinary1/simplemon-agent/config"
 	"github.com/cookiebinary1/simplemon-agent/internal/agent"
+	"github.com/cookiebinary1/simplemon-agent/internal/config"
 )
 
 // Set at build time with -ldflags "-X main.version=... -X main.commit=...".

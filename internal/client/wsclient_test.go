@@ -1,4 +1,4 @@
-package httpservices
+package client
 
 import (
 	"net/http"

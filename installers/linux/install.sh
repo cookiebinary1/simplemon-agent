@@ -35,19 +35,19 @@ download_agent() {
   local signer='simplemon-release ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEHBwGD1NiVrAOr4DPKJT1KcoHCLTeqbboPB23eIcJst'
   name=$(binary_name)
   command -v ssh-keygen >/dev/null || die "ssh-keygen (openssh-client) is required to verify the release signature"
-  tmp=$(mktemp /usr/local/bin/.simplemon-agent.XXXXXX)
   sums=$(mktemp) sig=$(mktemp) signers=$(mktemp)
   printf '%s\n' "${signer}" > "${signers}"
-  curl -fsSL --connect-timeout 10 --max-time 30 "${RELEASE_URL}/SHA256SUMS" -o "${sums}"
-  curl -fsSL --connect-timeout 10 --max-time 30 "${RELEASE_URL}/SHA256SUMS.sig" -o "${sig}"
-  if ! ssh-keygen -Y verify -f "${signers}" -I simplemon-release -n simplemon-release -s "${sig}" < "${sums}" >/dev/null 2>&1; then
-    rm -f "${tmp}" "${sums}" "${sig}" "${signers}"
+  if ! curl -fsSL --connect-timeout 10 --max-time 30 "${RELEASE_URL}/SHA256SUMS" -o "${sums}" ||
+     ! curl -fsSL --connect-timeout 10 --max-time 30 "${RELEASE_URL}/SHA256SUMS.sig" -o "${sig}" ||
+     ! ssh-keygen -Y verify -f "${signers}" -I simplemon-release -n simplemon-release -s "${sig}" < "${sums}" >/dev/null 2>&1; then
+    rm -f "${sums}" "${sig}" "${signers}"
     die "release signature is missing or invalid, refusing to install"
   fi
   expected=$(awk -v name="${name}" '$2 == name {print $1}' "${sums}")
   rm -f "${sums}" "${sig}" "${signers}"
-  [[ "${expected}" =~ ^[a-fA-F0-9]{64}$ ]] || { rm -f "${tmp}"; die "missing checksum for ${name}"; }
-  curl -fsSL --connect-timeout 10 --max-time 120 "${RELEASE_URL}/${name}" -o "${tmp}"
+  [[ "${expected}" =~ ^[a-fA-F0-9]{64}$ ]] || die "missing checksum for ${name}"
+  tmp=$(mktemp /usr/local/bin/.simplemon-agent.XXXXXX)
+  curl -fsSL --connect-timeout 10 --max-time 120 "${RELEASE_URL}/${name}" -o "${tmp}" || { rm -f "${tmp}"; die "download of ${name} failed"; }
   printf '%s  %s\n' "${expected}" "${tmp}" | sha256sum -c --quiet - >&2 || { rm -f "${tmp}"; die "checksum mismatch"; }
   chmod 0755 "${tmp}"
   echo "${tmp}"

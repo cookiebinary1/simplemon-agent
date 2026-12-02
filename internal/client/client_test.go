@@ -1,7 +1,7 @@
 // Copyright (c) 2024 simplemon
 // SPDX-License-Identifier: MIT
 
-package httpservices
+package client
 
 import (
 	"compress/gzip"
